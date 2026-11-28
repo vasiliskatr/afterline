@@ -1,0 +1,12 @@
+{
+  "name": "user-essence",
+  "version": "0.3.0",
+  "description": "Learns contextual working preferences from independently typed replies and suggests editable next replies.",
+  "author": {
+    "name": "Vasileios Katranidis"
+  },
+  "license": "MIT",
+  "network": {
+    "hosts": []
+  }
+}

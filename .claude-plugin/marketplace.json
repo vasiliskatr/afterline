@@ -1,0 +1,14 @@
+{
+  "name": "local-plugins",
+  "description": "Personal Claude Code plugins.",
+  "owner": {
+    "name": "Vasileios Katranidis"
+  },
+  "plugins": [
+    {
+      "name": "user-essence",
+      "source": "./user-essence",
+      "description": "Learns contextual working preferences from independently typed replies and suggests editable next replies."
+    }
+  ]
+}
