@@ -1,14 +1,17 @@
 {
   "name": "local-plugins",
-  "description": "Personal Claude Code plugins.",
+  "description": "Afterline for Claude Code.",
   "owner": {
     "name": "Vasileios Katranidis"
   },
   "plugins": [
     {
-      "name": "user-essence",
-      "source": "./user-essence",
-      "description": "Learns contextual working preferences from independently typed replies and suggests editable next replies."
+      "name": "afterline",
+      "source": "./afterline",
+      "description": "Follow-up drafts that learn how you work."
     }
-  ]
+  ],
+  "renames": {
+    "user-essence": "afterline"
+  }
 }

@@ -1,0 +1,13 @@
+{
+  "name": "afterline",
+  "version": "0.4.0",
+  "description": "Follow-up drafts that learn how you work.",
+  "author": {
+    "name": "Vasileios Katranidis"
+  },
+  "license": "MIT",
+  "network": {
+    "hosts": []
+  },
+  "displayName": "Afterline"
+}

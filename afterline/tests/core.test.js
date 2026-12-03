@@ -36,7 +36,7 @@ test('pastes, rewritten edits, notifications, commands and paused learning are e
     assert.equal(d.classify({ text: d.text, origin: { kind } }).eligible, false);
   }
   assert.equal(d.classify(submit('hello'), true).eligible, false);
-  d.reset(); type(d, '/essence status');
+  d.reset(); type(d, '/afterline status');
   assert.equal(d.classify(submit(d.text)).eligible, false);
   d.reset(); d.edited({ origin: { kind: 'composer' }, text: '', start: 0, end: 0,
     inputText: 'x', key: { key: 'x' } }, { text: 'model rewrite' });
