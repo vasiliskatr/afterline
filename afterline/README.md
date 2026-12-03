@@ -24,12 +24,26 @@ You can explicitly import earlier messages you wrote independently. After openin
 
 | Command | What it does |
 | --- | --- |
-| `/afterline status` | Shows learned preferences, pending work, and storage paths. |
+| `/afterline status` | Shows settings, learned preferences, pending work, and storage paths. |
 | `/afterline guide off` | Stops adding preferences to prompts while keeping reply suggestions available. Use `/afterline guide on` to restore guidance. |
 | `/afterline pause` / `/afterline resume` | Pauses or resumes capture, learning, guidance, and suggestions. Existing records are kept. |
 | `/afterline forget ID` | Stops using that preference. Its evidence stays in the log. |
 | `/afterline wipe confirm` | Erases saved evidence and preferences. Settings are kept. |
 | `/afterline help` | Lists commands for history, learning, settings, and maintenance. |
+
+## Configure Afterline
+
+Run `/afterline status` in Claude Code to see your current settings. To show up to two suggestions, run `/afterline set suggestion_count 2`. Use `/afterline set NAME NUMBER` for any setting below. Changes are saved in your local profile and apply to all projects using it.
+
+| Setting | Default | Range | What it changes |
+| --- | ---: | ---: | --- |
+| `suggestion_count` | 3 | 1–9 | Maximum number of reply suggestions shown. |
+| `guide_limit` | 5 | 0–10 | Maximum number of relevant preferences added to your next prompt as guidance. Use 0 to omit them. |
+| `retrieval_limit` | 8 | 1–20 | Maximum number of relevant preferences Claude uses to draft suggestions. |
+| `retention_days` | 90 | 7–3650 | Age at which compaction can remove unused evidence and old suggestion records. |
+| `consolidate_every` | 0 | 0–100 | How many new preferences in a project or the global scope trigger automatic grouping. With 0, group them manually using `/afterline consolidate`. |
+
+Guidance is on by default. Use `/afterline guide off` to keep suggestions while turning guidance off, and `/afterline guide on` to restore it. The default model is Haiku. Use `/afterline model NAME` to select another model available in your Claude Code session.
 
 ## Data and privacy
 
