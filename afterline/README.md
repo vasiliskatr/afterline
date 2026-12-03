@@ -10,7 +10,7 @@ Type your own replies to teach the mod. It learns from eligible replies in the b
 
 When a suggestion appears, click it or press its number while the prompt is empty. Review the draft, edit it if you like, and press **Enter** when you're ready to send. You can also type a reply of your own. The mod excludes selected or edited suggestions, pasted text, and recalled drafts from learning. To discard a selected suggestion and start a reply that can teach the mod, clear the prompt and run `/afterline fresh`.
 
-If no suggestions appear, check `/afterline status` for pending work and active preferences. Suggestions can take a few seconds and appear only when an active preference matches the conversation. The mod replaces Claude Code's built-in prompt suggestions while loaded. To restore them, disable Afterline in `/plugin` or restart without `--plugin-dir` if you loaded it from a checkout.
+If no suggestions appear, check `/afterline status` for pending work and active preferences. Suggestions can take a few seconds and appear only when an active preference matches the conversation. The mod replaces Claude Code's built-in prompt suggestions while loaded. To restore them, disable Afterline in `/plugin` or restart without `--plugin-dir` if you loaded it for one session.
 
 ## Learn from a saved conversation
 
@@ -37,23 +37,12 @@ The mod stores `user_essence.json` (the profile) and `evidence.jsonl` (the activ
 
 The mod uses your existing Claude Code connection, with Haiku by default. It sends conversation excerpts and relevant preferences when learning or suggesting replies. By default, it can also attach relevant preferences to your next prompt as guidance. These calls count toward your Claude usage. The files stay local.
 
-## Upgrade from User Essence
+## Try it for one session
 
-If you installed `user-essence@local-plugins`, refresh the marketplace and install Afterline. Run these commands in your shell.
-
-```sh
-claude plugin marketplace update local-plugins
-claude plugin install afterline@local-plugins
-```
-
-Afterline reads your existing preferences from the same files. In Claude Code, use `/afterline` to open the mod.
-
-## Run from a local checkout
-
-Open a shell in the project you want to work on. Point `--plugin-dir` at the `afterline/` folder in your checkout.
+Open a shell in the project you want to work on. Point `--plugin-dir` at the `afterline/` folder in your local copy.
 
 ```sh
-claude --plugin-dir /path/to/checkout/afterline
+claude --plugin-dir /path/to/local-copy/afterline
 ```
 
 Add `--resume` to pick a saved conversation, or `--continue` to open the most recent one in that project. This loads the mod for that launch.
