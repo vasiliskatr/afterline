@@ -17,7 +17,7 @@ function world(on: any) {
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }));
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }));
   on('session.messages', () => ({ value: transcript }));
-  on('command.register', () => ({ value: { command: 'essence' } }));
+  on('command.register', () => ({ value: { command: 'afterline' } }));
   on('prompt.read', () => ({ value: { text, cursor: text.length } }));
   on('prompt.edit', (_: any, e: any) => {
     text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end);
@@ -51,7 +51,7 @@ function world(on: any) {
     profile.stats.eligible_interactions = events.filter(x => x.type === 'interaction' && x.eligible).length;
     profile.stats.excluded_interactions = events.filter(x => x.type === 'interaction' && !x.eligible).length;
     const pending = events.filter(x => x.type === 'interaction' && x.eligible && !learned.some(y => y.evidence_id === x.id));
-    return { value: { exitCode: 0, stdout: JSON.stringify({ ...result, profile, pending, pending_count: pending.length, directory: '/mock/essence' }),
+    return { value: { exitCode: 0, stdout: JSON.stringify({ ...result, profile, pending, pending_count: pending.length, directory: '/mock/afterline' }),
       stderr: '', isStdoutTruncated: false, isStderrTruncated: false } };
   });
   on('model.complete', async (_: any, e: any) => {
@@ -93,12 +93,12 @@ async function complete($: any, agentId?: string) {
     isAborted: false, reason: 'answer', turnId: 't1', ...(agentId ? { agentId } : {}) });
 }
 async function band($: any) {
-  return $.ui.mount({ plugin: 'user-essence', surface: 'terminal', component: 'AbovePrompt',
+  return $.ui.mount({ plugin: 'afterline', surface: 'terminal', component: 'AbovePrompt',
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns: 80,
       scroll: { offset: 0, bodyRows: 12 }, view: {} } });
 }
 async function command($: any, args: string) {
-  return $.command.run({ command: 'essence', args, origin: { kind: 'composer' },
+  return $.command.run({ command: 'afterline', args, origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 80 } });
 }
 
