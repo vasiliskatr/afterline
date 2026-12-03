@@ -6,16 +6,17 @@ Afterline is a Claude Code mod that learns how you like to work and suggests wha
 
 ## Install
 
-You need Claude Code **2.1.330 or later** with mods allowed, **Python 3.9 or later**, and git access to this private repository. Use the Claude Code terminal on macOS or Linux.
+You need Claude Code **2.1.330 or later** with mods allowed and **Python 3.9 or later** on macOS or Linux.
 
-Run these commands in your shell:
+1. Get a local copy of this private repository. Clone it, or choose **Download ZIP** from GitHub's **Code** menu and extract it.
+2. In your terminal, change to the folder containing this README and run these commands.
 
-```sh
-claude plugin marketplace add vasiliskatr/fibre
-claude plugin install afterline@local-plugins
-```
+   ```sh
+   claude plugin marketplace add "$PWD"
+   claude plugin install afterline@local-plugins
+   ```
 
-If GitHub access fails, check your [Git credentials for private marketplaces](https://code.claude.com/docs/en/plugins/host-marketplace#grant-access-to-a-private-marketplace).
+Keep the folder in place after installing. Claude Code loads Afterline from that local copy.
 
 Start Claude Code in your project and type `/afterline status` at the Claude prompt. To pick up a saved conversation, start with `claude --resume` from that project's directory.
 
@@ -27,4 +28,4 @@ Start Claude Code in your project and type `/afterline status` at the Claude pro
 
 **Your data.** The profile and activity log are stored on your machine. The mod sends conversation excerpts and relevant preferences to Claude through your existing connection. Those calls count toward your usage.
 
-[User guide](afterline/README.md) · [Run from a local checkout](afterline/README.md#run-from-a-local-checkout) · [MIT licence](LICENSE)
+[User guide](afterline/README.md) · [Try it for one session](afterline/README.md#try-it-for-one-session) · [MIT licence](LICENSE)
