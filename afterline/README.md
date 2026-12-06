@@ -10,7 +10,7 @@ Type your own replies to teach the mod. It learns from eligible replies in the b
 
 When a suggestion appears, click it or press its number while the prompt is empty. Review the draft, edit it if you like, and press **Enter** when you're ready to send. You can also type a reply of your own. The mod excludes selected or edited suggestions, pasted text, and recalled drafts from learning. To discard a selected suggestion and start a reply that can teach the mod, clear the prompt and run `/afterline fresh`.
 
-If no suggestions appear, check `/afterline status` for pending work and active preferences. Suggestions can take a few seconds and appear only when an active preference matches the conversation. The mod replaces Claude Code's built-in prompt suggestions while loaded. To restore them, disable Afterline in `/plugin` or restart without `--plugin-dir` if you loaded it for one session.
+If no suggestions appear, check `/afterline status` for pending work and active preferences. Suggestions can take a few seconds and appear only when an active preference matches the conversation. Claude Code's own dim prompt suggestion still appears, except while Afterline's suggestions are showing. Accepting it with Tab never teaches the mod.
 
 ## Learn from a saved conversation
 
@@ -33,9 +33,9 @@ You can explicitly import earlier messages you wrote independently. After openin
 
 ## Configure Afterline
 
-Run `/afterline status` in Claude Code to see your current settings. To show up to two suggestions, run `/afterline set suggestion_count 2`. Use `/afterline set NAME NUMBER` for any setting below. Changes are saved in your local profile and apply to all projects using it.
+Open `/config` in Claude Code to see and change Afterline's settings alongside your other settings. You can also type `/afterline set NAME NUMBER`, for example `/afterline set suggestion_count 2`. Settings are saved in your Claude Code user settings and apply to every project.
 
-| Setting | Default | Range | What it changes |
+| Setting (`/afterline set` name) | Default | Range | What it changes |
 | --- | ---: | ---: | --- |
 | `suggestion_count` | 3 | 1–9 | Maximum number of reply suggestions shown. |
 | `guide_limit` | 5 | 0–10 | Maximum number of relevant preferences added to your next prompt as guidance. Use 0 to omit them. |
@@ -43,7 +43,7 @@ Run `/afterline status` in Claude Code to see your current settings. To show up 
 | `retention_days` | 90 | 7–3650 | Age at which compaction can remove unused evidence and old suggestion records. |
 | `consolidate_every` | 0 | 0–100 | How many new preferences in a project or the global scope trigger automatic grouping. With 0, group them manually using `/afterline consolidate`. |
 
-Guidance is on by default. Use `/afterline guide off` to keep suggestions while turning guidance off, and `/afterline guide on` to restore it. The default model is Haiku. Use `/afterline model NAME` to select another model available in your Claude Code session.
+Guidance (**Add preferences to prompts** in `/config`) is on by default. Use `/afterline guide off` to keep suggestions while turning guidance off, and `/afterline guide on` to restore it. The default model is Haiku. Use `/afterline model NAME`, or **Model** in `/config`, to select another model available in your Claude Code session. Pausing with `/afterline pause` is kept in the local profile, so it applies to every open session at once.
 
 ## Data and privacy
 

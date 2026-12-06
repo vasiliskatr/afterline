@@ -4,7 +4,7 @@ import { test, expect, mock } from 'claude-code/testing';
 
 function world(on: any) {
   const clock = mock.clock(on, { now: 1000 });
-  const events: any[] = [], learned: any[] = [], systems: any[] = [], requests: any[] = [], reviews: any[] = [];
+  const toasts: string[] = [], configured: any[] = [], events: any[] = [], learned: any[] = [], systems: any[] = [], requests: any[] = [], reviews: any[] = [];
   let text = '', sequence = 0, failModel = false, delayed = false;
   let delayedWork = '', failLearning = false;
   let nextLearnedPattern: any;
@@ -18,6 +18,8 @@ function world(on: any) {
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }));
   on('session.messages', () => ({ value: transcript }));
   on('command.register', () => ({ value: { command: 'afterline' } }));
+  on('ui.toast', (_: any, e: any) => { toasts.push(e.text); return { value: undefined }; });
+  on('config.set', (_: any, e: any) => { configured.push([e.key, e.value]); return { value: e.value }; });
   on('prompt.read', () => ({ value: { text, cursor: text.length } }));
   on('prompt.edit', (_: any, e: any) => {
     text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end);
@@ -68,7 +70,7 @@ function world(on: any) {
     return { value: { isAnswered: true, text: JSON.stringify(answer), usage: { input_tokens: 10, output_tokens: 20,
       cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } };
   });
-  return { clock, events, learned, systems, requests, reviews, profile, getText: () => text,
+  return { clock, toasts, configured, events, learned, systems, requests, reviews, profile, getText: () => text,
     setFail: () => { failModel = true; }, failLearning: () => { failLearning = true; },
     delay: () => { delayed = true; }, delayWork: (key: string) => { delayedWork = key; },
     learnAs: (value: any) => { nextLearnedPattern = value; },
@@ -196,6 +198,7 @@ test('a digit past the shown suggestions is typed as text', async ($, on) => {
   const w = world(on); await start($);
   w.profile.patterns = [pattern('p1', 'active')];
   await command($, 'set suggestion_count 2');
+  expect(w.configured).toEqual([['afterline.suggestion_count', 2]]);
   await complete($); await w.clock.advance(1); await w.clock.settle();
   expect(w.systems.at(-1)).toContain('up to 2 distinct');
   const ui = await band($);
@@ -291,4 +294,68 @@ test('pause discards a running grouping result and stops the next scope even aft
   await w.clock.advance(100); await w.clock.settle();
   expect(w.reviews).toHaveLength(0);
   expect(w.requests.filter(r => r.patterns)).toHaveLength(1);
+});
+
+test("Claude Code's own suggestion shows unless Afterline's cards are up, and taking it never teaches", async ($, on) => {
+  on('prompt.suggest', () => ({ isShown: true }));
+  const w = world(on); await start($);
+  expect((await $.prompt.suggest({ text: 'Run the tests' })).isShown).toBe(true);
+  // Submitting the suggestion as shown, with no edit seen, is excluded.
+  await submit($, 'Run the tests');
+  expect(w.events.filter(x => x.type === 'interaction')[0].eligible).toBe(false);
+  // Typing a reply that starts with the shown suggestion is excluded as an acceptance.
+  expect((await $.prompt.suggest({ text: 'Run the tests' })).isShown).toBe(true);
+  await type($, w.getText, 'Run the tests and report p95.');
+  await submit($, w.getText());
+  const accepted = w.events.filter(x => x.type === 'interaction')[1];
+  expect(accepted.eligible).toBe(false);
+  expect(accepted.exclusion).toBe('completion_acceptance');
+  // A typed reply after an unrelated suggestion still teaches.
+  expect((await $.prompt.suggest({ text: 'Commit the change' })).isShown).toBe(true);
+  await type($, w.getText, 'Always measure latency locally.');
+  await submit($, w.getText());
+  expect(w.events.filter(x => x.type === 'interaction')[2].eligible).toBe(true);
+  // With Afterline's cards on screen, the built-in suggestion is held back.
+  w.profile.patterns = [pattern('p1', 'active')];
+  await complete($); await w.clock.advance(1); await w.clock.settle();
+  expect((await (await band($)).findAll({ type: 'Button' })).length).toBe(3);
+  expect((await $.prompt.suggest({ text: 'Run the tests' })).isShown).toBe(false);
+});
+
+test('/config values reach the mod: suggestion count, guidance and model', { options: { suggestion_count: 1, guide: false, model: 'sonnet' } }, async ($, on) => {
+  const w = world(on); await start($);
+  w.profile.patterns = [pattern('p1', 'active')];
+  await type($, w.getText, 'Review local metrics after unit tests.');
+  const sent: any = await submit($, w.getText());
+  expect(sent.context ?? []).toHaveLength(0);
+  await complete($); await w.clock.advance(1); await w.clock.settle();
+  expect(w.systems.at(-1)).toContain('up to 1 distinct');
+  expect(await (await band($)).findAll({ type: 'Button' })).toHaveLength(1);
+  const status = await command($, 'status');
+  expect(status.text).toContain('guide off; model sonnet');
+  await command($, 'guide on');
+  expect(w.configured).toEqual([['afterline.guide', true]]);
+});
+
+test('a newly active preference is announced once, with how to undo it', async ($, on) => {
+  const w = world(on); await start($);
+  // A candidate is not announced: it is not used yet.
+  w.learnAs(pattern('p1', 'candidate'));
+  await type($, w.getText, 'Measure latency locally.');
+  await submit($, w.getText());
+  await complete($); await w.clock.advance(1); await w.clock.settle();
+  expect(w.toasts).toHaveLength(0);
+  w.learnAs(pattern('p1', 'active'));
+  await type($, w.getText, 'Again, measure latency locally.');
+  await submit($, w.getText());
+  await complete($); await w.clock.advance(1); await w.clock.settle();
+  expect(w.toasts).toHaveLength(1);
+  expect(w.toasts[0]).toContain('after unit tests: review local metrics');
+  expect(w.toasts[0]).toContain('/afterline forget p1');
+  // Further support for a preference already in use says nothing.
+  w.learnAs(pattern('p1', 'active'));
+  await type($, w.getText, 'Measure latency once more.');
+  await submit($, w.getText());
+  await complete($); await w.clock.advance(1); await w.clock.settle();
+  expect(w.toasts).toHaveLength(1);
 });

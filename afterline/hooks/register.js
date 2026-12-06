@@ -3,12 +3,14 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
 
   const draft = new DraftTracker();
   /** @type {any} */
-  let memory = { profile: { settings: { paused: false, guide: true, model: 'haiku', guide_limit: 5,
-    suggestion_count: 3, retrieval_limit: 8, retention_days: 90, consolidate_every: 0 },
-    patterns: [] }, pending: [], pending_count: 0, directory: '~/.claude/afterline', files: [] };
+  let memory = { profile: { settings: { paused: false }, patterns: [] },
+    pending: [], pending_count: 0, directory: '~/.claude/afterline', files: [] };
+  // The /config values (plugin.json userConfig); register() replaces them on each load.
+  let config = { suggestion_count: 3, guide: true, guide_limit: 5, retrieval_limit: 8,
+    retention_days: 90, consolidate_every: 0, model: 'haiku' };
   const GROUPABLE = new Set(['candidate', 'active']);
   let ready = false, failure = '', epoch = 0, sequence = 0, running = false;
-  let cards = [], history = [], historySession = '', sessionNonce = '';
+  let cards = [], history = [], historySession = '', sessionNonce = '', ghost = '';
   let background = Promise.resolve(), diskQueue = Promise.resolve(), abort = null, exposed = [];
   let memoryWork = new AbortController();
   let draftVersion = 0;
@@ -65,13 +67,23 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
       }).catch(error => { if (!signal.aborted) report($, error); });
     });
   }
+  /**
+   * Says which preferences just started being used, and how to undo each.
+   * @param {import('claude-code').EngineInterface} $
+   */
+  function announce($, patterns) {
+    for (const p of patterns.slice(0, 3)) {
+      $.ui.toast(`Learned${p.scope === 'global' ? ' (all projects)' : ''}: ${p.trigger}: ${p.preference}\n`
+        + `/afterline forget ${p.id} to undo`, { timeoutMs: 8000 });
+    }
+  }
   /** @param {import('claude-code').EngineInterface} $ */
   async function learnPending($, signal, budget = 8) {
     await store($, 'load');
     const items = memory.pending.slice(0, budget);
     for (const item of items) {
       if (signal.aborted || memory.profile.settings.paused) return;
-      const result = await $.model.complete({ model: memory.profile.settings.model,
+      const result = await $.model.complete({ model: config.model,
         system: LEARN_SYSTEM, prompt: JSON.stringify({ eligible_evidence: [item],
           existing_patterns: memory.profile.patterns.filter(p => p.scope === 'global' || p.project === item.project)
             .map(({ id, trigger, preference, scope, status, parent }) => ({ id, trigger, preference, scope, status, parent })),
@@ -81,8 +93,10 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
       if (result.isAnswered === false) throw new Error(`Preference extraction unavailable (${result.reason}); evidence is saved for /afterline learn.`);
       const parsed = parseObject(result.text);
       if (!Array.isArray(parsed.observations)) throw new Error('Invalid extraction response; evidence remains pending.');
+      const before = new Set(activePatterns(memory.profile, item.project).map(p => p.id));
       const saved = await store($, 'learn', { evidence_id: item.id, observations: parsed.observations });
       if (saved.paused) return;
+      announce($, activePatterns(saved.profile, item.project).filter(p => !before.has(p.id)));
     }
   }
   /** @param {import('claude-code').EngineInterface} $ */
@@ -92,17 +106,18 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
       if (signal.aborted) break;
       await store($, 'load');
       const { settings, stats, updated_at: through } = memory.profile;
+      const every = config.consolidate_every;
       if (signal.aborted || settings.paused) break;
       if (automatic) {
         const pending = stats.unreviewed_patterns;
         const count = scopeProject === null ? pending.global : (pending.projects[scopeProject] ?? 0);
-        if (!settings.consolidate_every || count < settings.consolidate_every) continue;
+        if (!every || count < every) continue;
       }
       const patterns = memory.profile.patterns.filter(p => GROUPABLE.has(p.status) && p.project === scopeProject)
         .map(p => ({ id: p.id, trigger: p.trigger, preference: p.preference, tags: p.tags,
           support_count: p.support_count, status: p.status }));
       if (patterns.length < 2) continue;
-      const result = await $.model.complete({ model: settings.model,
+      const result = await $.model.complete({ model: config.model,
         system: CONSOLIDATE_SYSTEM, prompt: JSON.stringify({ patterns }),
         maxTokens: 1500, effort: 'low', timeoutMs: 30000 }, { signal });
       if (signal.aborted) break;
@@ -134,12 +149,12 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
     if (version !== epoch || memory.profile.settings.paused || running) return;
     const context = recent.map(m => `${m.role}: ${m.text.slice(-4000)}`).join('\n').slice(-16000);
     const latestUser = recent.filter(m => m.role === 'user' && !m.toolResults?.length).at(-1)?.text || '';
-    const { suggestion_count: count, retrieval_limit: limit } = memory.profile.settings;
+    const { suggestion_count: count, retrieval_limit: limit } = config;
     const patterns = relevantPatterns(memory.profile, identity.project,
       answer.slice(-10000) + '\n' + latestUser.slice(-4000), limit, { requireMatch: true });
     if (!patterns.length) return;
     const controller = new AbortController(); abort = controller;
-    const response = await $.model.complete({ model: memory.profile.settings.model,
+    const response = await $.model.complete({ model: config.model,
       system: suggestSystem(count),
       prompt: JSON.stringify({ latest_answer: answer.slice(-10000), conversation: context, preferences: patterns }),
       maxTokens: 1000, effort: 'low', timeoutMs: 20000 }, { signal: controller.signal });
@@ -168,23 +183,40 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
     select($, card);
   }
 
-// Numeric settings /afterline set may change; store.py holds their ranges.
+// Numeric /config values /afterline set may change; plugin.json holds their ranges.
 const SETTINGS = ['guide_limit', 'suggestion_count', 'retrieval_limit', 'retention_days', 'consolidate_every'];
 
+/**
+ * Changes one /config value; Claude Code checks its type and range and reloads the mod.
+ * @param {import('claude-code').EngineInterface} $
+ */
+async function configure($, field, value) {
+  let deny;
+  try {
+    ({ deny } = await $.config.set({ key: `afterline.${field}`, value }));
+  } catch {
+    // Headless sessions (claude -p) have no /config rows to change.
+    throw new Error('Settings can only be changed in an interactive session: use /config or /afterline set there.');
+  }
+  if (deny) throw new Error(`Could not change ${field}: ${deny}`);
+  config = { ...config, [field]: value };
+}
+
 /** @type {import('claude-code').Register} */
-export function register(on) {
+export function register(on, options) {
+  config = { ...config, ...options };
   on('session.start', async ($, e, next) => {
     sessionNonce = `${await $.session.id()}:${await $.clock.now()}`;
     await $.command.register({ name: 'afterline', description: 'Inspect learning, import history, and manage reply suggestions',
       argumentHint: '[status|history|import|learn|consolidate|compact|suggest|set|pause|resume|guide|forget|fresh|wipe]' });
     // At most once a day, slim the evidence log down to what the profile needs.
-    try { await store($, 'compact', { auto: true }); } catch (error) { report($, error); }
+    try { await store($, 'compact', { auto: true, retention_days: config.retention_days }); } catch (error) { report($, error); }
     return next(e);
   });
 
   on('session.end', async ($, e, next) => {
     stopMemoryWork();
-    cancel($); history = []; historySession = ''; exposed = []; draft.reset(); running = false;
+    cancel($); history = []; historySession = ''; exposed = []; draft.reset(); running = false; ghost = '';
     sessionNonce = `${e.sessionId}:transition:${await $.clock.now()}`;
     return next(e);
   });
@@ -218,14 +250,26 @@ export function register(on) {
     return result;
   });
 
-  // Ghost suggestion acceptance has no independent provenance stamp.
-  on('prompt.suggest', () => ({ isShown: false }));
+  // Claude Code's own dim suggestion shows unless Afterline's cards are up.
+  // Taking it is a Tab or right-arrow edit, which the draft tracker excludes;
+  // the text is kept so a submission that starts with it is excluded too.
+  on('prompt.suggest', async ($, e, next) => {
+    if (cards.length) return { isShown: false };
+    const result = await next(e);
+    if (result.isShown) ghost = e.text.trim();
+    return result;
+  });
 
   on('prompt.submit', async ($, e, next) => {
     // Refresh settings and preferences shared by other terminal sessions.
     // A broken store must never stop the user's normal Claude turn.
     try { await store($, 'load'); } catch (error) { report($, error); return next(e); }
-    const classification = draft.classify(e, memory.profile.settings.paused);
+    let classification = draft.classify(e, memory.profile.settings.paused);
+    if (classification.eligible && ghost && e.text.trim().startsWith(ghost)) {
+      classification = { ...classification, eligible: false, source: 'excluded',
+        exclusion: 'completion_acceptance', assisted: true };
+    }
+    ghost = '';
     const composing = draftVersion;
     const seen = [...exposed];
     const isCommand = !!e.command || e.text.trim().startsWith('/');
@@ -238,7 +282,7 @@ export function register(on) {
       } catch (error) { report($, error); }
     }
     let incoming = e;
-    const { guide, guide_limit: guideLimit, paused } = memory.profile.settings;
+    const { guide, guide_limit: guideLimit } = config, { paused } = memory.profile.settings;
     if (ready && identity && guide && guideLimit > 0 && !paused) {
       const preferences = relevantPatterns(memory.profile, identity.project, e.text + '\n' + context, guideLimit);
       if (preferences.length) incoming = { ...e, context: [...(e.context || []),
@@ -286,7 +330,7 @@ export function register(on) {
       await learnPending($, signal);
       if (signal.aborted) return;
       await suggest($, e.answer, version, identity);
-      if (memory.profile.settings.consolidate_every > 0) await consolidate($, identity.project, signal, true);
+      if (config.consolidate_every > 0) await consolidate($, identity.project, signal, true);
     });
     return result;
   });
@@ -316,8 +360,8 @@ export function register(on) {
         const line = x => `${x.id} [${x.status}; ${x.scope}; support ${x.support_count}] ${x.trigger}: ${x.preference}`;
         const shown = p.patterns.filter(x => !x.parent).map(x => [line(x),
           ...(x.children || []).map(id => p.patterns.find(c => c.id === id)).filter(Boolean).map(c => `    └ ${line(c)}`)].join('\n'));
-        return display(`Afterline ${s.paused ? 'paused' : 'enabled'}; guide ${s.guide ? 'on' : 'off'}; model ${s.model}\n`
-          + `Settings: ${SETTINGS.map(k => `${k}=${s[k]}`).join(', ')}\n`
+        return display(`Afterline ${s.paused ? 'paused' : 'enabled'}; guide ${config.guide ? 'on' : 'off'}; model ${config.model}\n`
+          + `Settings (/config): ${SETTINGS.map(k => `${k}=${config[k]}`).join(', ')}\n`
           + `Local files only (no sync, no upload):\n${(memory.files || []).map(f => `  ${f.path} (${f.mode}, ${f.bytes} bytes)`).join('\n')}\n`
           + `${p.stats.eligible_interactions} eligible, ${p.stats.excluded_interactions} excluded, ${memory.pending_count} pending extraction; `
           + `last compaction ${p.stats.last_compaction || 'never'}.\n`
@@ -393,7 +437,7 @@ export function register(on) {
         if (!SETTINGS.includes(args[0]) || args.length !== 2 || !/^\d+$/.test(args[1])) {
           throw new Error(`Use /afterline set NAME N, where NAME is one of ${SETTINGS.join(', ')}.`);
         }
-        await store($, 'settings', { [args[0]]: Number(args[1]) }); cancel($);
+        await configure($, args[0], Number(args[1])); cancel($);
         return display(`${args[0]} = ${args[1]}`);
       }
       if (action === 'consolidate') {
@@ -406,7 +450,7 @@ export function register(on) {
         return display('Consolidation queued. /afterline status shows any new groups.');
       }
       if (action === 'compact') {
-        const { compacted: c } = await store($, 'compact', {});
+        const { compacted: c } = await store($, 'compact', { retention_days: config.retention_days });
         return display(`Evidence log compacted: ${c.stripped} reply texts removed, ${c.dropped} old records dropped. Preferences unchanged.`);
       }
       if (action === 'pause' || action === 'resume') {
@@ -417,12 +461,12 @@ export function register(on) {
       }
       if (action === 'guide') {
         if (!['on', 'off'].includes(args[0])) throw new Error('Use /afterline guide on|off');
-        await store($, 'settings', { guide: args[0] === 'on' });
+        await configure($, 'guide', args[0] === 'on');
         return display(`Guidance to the coding agent ${args[0]}. Reply suggestions still use the profile.`);
       }
       if (action === 'model') {
         if (args.length !== 1) throw new Error('Use /afterline model haiku (or another allowed Claude model).');
-        await store($, 'settings', { model: args[0] });
+        await configure($, 'model', args[0]);
         return display(`Extraction and prediction model: ${args[0]}`);
       }
       if (action === 'forget') {

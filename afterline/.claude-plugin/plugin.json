@@ -1,6 +1,6 @@
 {
   "name": "afterline",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Follow-up drafts that learn how you work.",
   "author": {
     "name": "Vasileios Katranidis"
@@ -9,5 +9,59 @@
   "network": {
     "hosts": []
   },
-  "displayName": "Afterline"
+  "displayName": "Afterline",
+  "userConfig": {
+    "suggestion_count": {
+      "type": "number",
+      "title": "Reply suggestions",
+      "description": "Most reply suggestions shown above the prompt.",
+      "default": 3,
+      "min": 1,
+      "max": 9
+    },
+    "guide": {
+      "type": "boolean",
+      "title": "Add preferences to prompts",
+      "description": "Attach relevant learned preferences to your prompts as guidance for Claude. Suggestions work either way.",
+      "default": true
+    },
+    "guide_limit": {
+      "type": "number",
+      "title": "Preferences per prompt",
+      "description": "Most learned preferences attached to one prompt as guidance.",
+      "default": 5,
+      "min": 0,
+      "max": 10
+    },
+    "retrieval_limit": {
+      "type": "number",
+      "title": "Preferences per suggestion",
+      "description": "Most learned preferences used to draft reply suggestions.",
+      "default": 8,
+      "min": 1,
+      "max": 20
+    },
+    "retention_days": {
+      "type": "number",
+      "title": "Keep evidence (days)",
+      "description": "Age at which compaction can remove unused evidence and old suggestion records.",
+      "default": 90,
+      "min": 7,
+      "max": 3650
+    },
+    "consolidate_every": {
+      "type": "number",
+      "title": "Group preferences after",
+      "description": "New preferences in one scope that trigger automatic grouping. 0 groups only on /afterline consolidate.",
+      "default": 0,
+      "min": 0,
+      "max": 100
+    },
+    "model": {
+      "type": "string",
+      "title": "Model",
+      "description": "Model used to learn preferences and draft suggestions.",
+      "default": "haiku"
+    }
+  }
 }

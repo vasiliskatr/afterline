@@ -26,7 +26,7 @@ Start Claude Code in your project and type `/afterline status` at the Claude pro
 2. When a learned preference fits, reply suggestions appear above the empty prompt. Click one or press its number to insert it. Review or edit the draft, then press **Enter** to send it.
 3. Use `/afterline status` to see what it has learned. Use `/afterline pause` to stop capture, learning, guidance, and suggestions. Use `/afterline resume` to turn them back on.
 
-To change how many suggestions appear, try `/afterline set suggestion_count 2`. [See all settings](afterline/README.md#configure-afterline).
+To change how many suggestions appear, open `/config` or type `/afterline set suggestion_count 2`. [See all settings](afterline/README.md#configure-afterline).
 
 **Your data.** The profile and activity log are stored on your machine. The mod sends conversation excerpts and relevant preferences to Claude through your existing connection. Those calls count toward your usage.
 
