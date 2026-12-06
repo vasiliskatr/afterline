@@ -141,7 +141,7 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(p.returncode, 0, err)
         result = self.call('load')
         self.assertEqual(result['profile']['stats']['eligible_interactions'], 12)
-        for name in ['evidence.jsonl', 'user_essence.json']:
+        for name in ['evidence.jsonl', 'profile.json']:
             self.assertEqual((self.root / name).stat().st_mode & 0o777, 0o600)
 
     def age(self, days):
@@ -319,8 +319,26 @@ class StoreTests(unittest.TestCase):
         synced = self.root / 'Library' / 'CloudStorage' / 'Dropbox'
         with self.assertRaises(ValueError):
             store.run(synced, 'load', {})
-        with patch.dict(store.os.environ, {'USER_ESSENCE_ALLOW_SYNCED': '1'}):
+        with patch.dict(store.os.environ, {'AFTERLINE_ALLOW_SYNCED': '1'}):
             self.assertEqual(store.run(synced, 'load', {})['profile']['patterns'], [])
+
+    def test_pre_rename_store_moves_to_the_new_default_once(self):
+        old = self.root / '.claude' / 'user-essence'
+        old.mkdir(parents=True)
+        with patch.dict(store.os.environ, {'HOME': str(self.root)}):
+            self.assertIsNone(store.run(old, 'append', dict(type='interaction', id='e1', session='s1',
+                project='/repo', source='independently_typed', eligible=True, text='Run checks')).get('error'))
+            store.migrate_default_dir()
+            new = self.root / '.claude' / 'afterline'
+            self.assertFalse(old.exists())
+            result = store.run(new, 'load', {})
+            self.assertEqual(result['profile']['stats']['eligible_interactions'], 1)
+            self.assertFalse((new / 'user_essence.json').exists())
+            self.assertTrue((new / 'profile.json').exists())
+            # A later legacy folder never overwrites the store already in place.
+            old.mkdir()
+            store.migrate_default_dir()
+            self.assertTrue(old.exists())
 
     def test_store_has_no_network_code_and_reports_private_local_files(self):
         import ast

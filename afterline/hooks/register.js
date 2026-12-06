@@ -5,7 +5,7 @@ import { DraftTracker, parseObject, activePatterns, relevantPatterns, cleanSugge
   /** @type {any} */
   let memory = { profile: { settings: { paused: false, guide: true, model: 'haiku', guide_limit: 5,
     suggestion_count: 3, retrieval_limit: 8, retention_days: 90, consolidate_every: 0 },
-    patterns: [] }, pending: [], pending_count: 0, directory: '~/.claude/user-essence', files: [] };
+    patterns: [] }, pending: [], pending_count: 0, directory: '~/.claude/afterline', files: [] };
   const GROUPABLE = new Set(['candidate', 'active']);
   let ready = false, failure = '', epoch = 0, sequence = 0, running = false;
   let cards = [], history = [], historySession = '', sessionNonce = '';

@@ -1,5 +1,5 @@
 {
-  "name": "local-plugins",
+  "name": "afterline",
   "description": "Afterline for Claude Code.",
   "owner": {
     "name": "Vasileios Katranidis"
@@ -10,8 +10,5 @@
       "source": "./afterline",
       "description": "Follow-up drafts that learn how you work."
     }
-  ],
-  "renames": {
-    "user-essence": "afterline"
-  }
+  ]
 }
