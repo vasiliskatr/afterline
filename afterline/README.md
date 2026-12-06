@@ -47,7 +47,7 @@ Guidance is on by default. Use `/afterline guide off` to keep suggestions while 
 
 ## Data and privacy
 
-The mod stores `user_essence.json` (the profile) and `evidence.jsonl` (the activity log) in `~/.claude/user-essence/` by default. The files are readable by your user account and may contain plaintext excerpts from replies and nearby assistant text, including replies excluded from learning. Use `/afterline pause` before a conversation you want the mod to skip. Set `USER_ESSENCE_DIR` to an absolute path before launch to use a separate profile.
+The mod stores `profile.json` (the profile) and `evidence.jsonl` (the activity log) in `~/.claude/afterline/` by default. A store from before the rename, in `~/.claude/user-essence/`, moves there automatically the first time Afterline runs. The files are readable by your user account and may contain plaintext excerpts from replies and nearby assistant text, including replies excluded from learning. Use `/afterline pause` before a conversation you want the mod to skip. Set `AFTERLINE_DIR` to an absolute path before launch to use a separate profile.
 
 The mod uses your existing Claude Code connection, with Haiku by default. It sends conversation excerpts and relevant preferences when learning or suggesting replies. By default, it can also attach relevant preferences to your next prompt as guidance. These calls count toward your Claude usage. The files stay local.
 

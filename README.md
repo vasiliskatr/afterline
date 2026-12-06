@@ -8,15 +8,15 @@ Afterline is a Claude Code mod that learns how you like to work and suggests wha
 
 You need Claude Code **2.1.330 or later** with mods allowed and **Python 3.9 or later** on macOS or Linux.
 
-1. Get a local copy of this private repository. Clone it, or choose **Download ZIP** from GitHub's **Code** menu and extract it.
-2. In your terminal, change to the folder containing this README and run these commands.
+At the Claude Code prompt, run:
 
-   ```sh
-   claude plugin marketplace add "$PWD"
-   claude plugin install afterline@local-plugins
-   ```
+```
+/plugin install afterline --marketplace vasiliskatr/afterline
+```
 
-Keep the folder in place after installing. Claude Code loads Afterline from that local copy.
+Answer `y` to add the marketplace, then press **Enter** to install for your user. From a shell, run `claude plugin install afterline --marketplace vasiliskatr/afterline` instead. While the repository is private, installing needs read access to it and a GitHub credential on your machine, such as an SSH key or `gh auth login` followed by `gh auth setup-git`.
+
+To update later, run `claude plugin marketplace update afterline`. To develop from a checkout instead, see [Try it for one session](afterline/README.md#try-it-for-one-session).
 
 Start Claude Code in your project and type `/afterline status` at the Claude prompt. To pick up a saved conversation, start with `claude --resume` from that project's directory.
 

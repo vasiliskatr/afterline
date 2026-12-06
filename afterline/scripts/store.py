@@ -31,6 +31,11 @@ SYNCED_MARKERS = ("/Library/Mobile Documents/", "/Library/CloudStorage/", "/Drop
 # Statuses a consolidation may group. Mixed and retired preferences are not generalised.
 GROUPABLE = {"candidate", "active"}
 AUTO_COMPACT_INTERVAL = timedelta(days=1)
+DEFAULT_DIR = "~/.claude/afterline"
+PROFILE = "profile.json"
+# Names from before the mod was renamed from User Essence.
+LEGACY_DIR = "~/.claude/user-essence"
+LEGACY_PROFILE = "user_essence.json"
 
 
 def fingerprint(text):
@@ -55,9 +60,9 @@ def bounded_string(value, maximum):
 
 def check_local(root):
     resolved = str(root.resolve()) + "/"
-    if os.environ.get("USER_ESSENCE_ALLOW_SYNCED") != "1" and any(m in resolved for m in SYNCED_MARKERS):
+    if os.environ.get("AFTERLINE_ALLOW_SYNCED") != "1" and any(m in resolved for m in SYNCED_MARKERS):
         raise ValueError(f"Refusing a store inside a cloud-synced folder ({root}). "
-                         "Choose a local USER_ESSENCE_DIR, or set USER_ESSENCE_ALLOW_SYNCED=1.")
+                         "Choose a local AFTERLINE_DIR, or set AFTERLINE_ALLOW_SYNCED=1.")
 
 
 def status_of(pattern, sessions, consolidated):
@@ -423,12 +428,23 @@ def rewrite(root, log, events):
 
 def file_report(root):
     report = []
-    for name in ("evidence.jsonl", "user_essence.json"):
+    for name in ("evidence.jsonl", PROFILE):
         path = root / name
         if path.exists():
             info = path.stat()
             report.append({"path": str(path), "mode": oct(info.st_mode & 0o777), "bytes": info.st_size})
     return report
+
+
+def migrate_default_dir():
+    """Move the pre-rename store to the default location once, keeping its evidence."""
+    new, old = Path(DEFAULT_DIR).expanduser(), Path(LEGACY_DIR).expanduser()
+    if new.exists() or old.is_symlink() or not old.is_dir():
+        return
+    try:
+        os.rename(old, new)
+    except OSError:
+        pass  # Another session moved it first, or the move is not possible; start fresh.
 
 
 def run(root, action, data):
@@ -437,7 +453,11 @@ def run(root, action, data):
     check_local(root)
     os.chmod(root, 0o700)
     log_path = root / "evidence.jsonl"
-    profile_path = root / "user_essence.json"
+    profile_path = root / PROFILE
+    # The profile is a rebuildable view of the log; drop the pre-rename copy.
+    legacy = root / LEGACY_PROFILE
+    if legacy.is_file() and not legacy.is_symlink():
+        legacy.unlink()
     if log_path.is_symlink() or profile_path.is_symlink():
         raise ValueError("Refusing symlinked memory files")
     fd = os.open(log_path, os.O_RDWR | os.O_CREAT, 0o600)
@@ -496,8 +516,11 @@ def run(root, action, data):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["load", "append", "learn", "consolidate", "settings", "forget", "compact", "wipe"])
-    parser.add_argument("--directory", default=os.environ.get("USER_ESSENCE_DIR", "~/.claude/user-essence"))
+    parser.add_argument("--directory", default=os.environ.get("AFTERLINE_DIR"))
     args = parser.parse_args()
+    if args.directory is None:
+        migrate_default_dir()
+        args.directory = DEFAULT_DIR
     try:
         data = json.load(sys.stdin)
         print(json.dumps(run(args.directory, args.action, data), ensure_ascii=False))
