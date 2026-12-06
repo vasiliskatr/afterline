@@ -155,12 +155,16 @@ class StoreTests(unittest.TestCase):
     def pattern(self, pid):
         return next(p for p in self.call('load')['profile']['patterns'] if p['id'] == pid)
 
-    def test_numeric_settings_are_range_checked(self):
-        self.assertEqual(self.call('settings', {'suggestion_count': 5})['profile']['settings']['suggestion_count'], 5)
-        for bad in ({'suggestion_count': 10}, {'guide_limit': -1}, {'retention_days': True},
-                    {'stale_days': 60}, {'unknown': 1}):
+    def test_store_holds_only_pause_and_checks_the_retention_it_is_given(self):
+        self.assertTrue(self.call('settings', {'paused': True})['profile']['settings']['paused'])
+        # The other settings are /config values now; the store refuses them.
+        for bad in ({'suggestion_count': 5}, {'guide': False}, {'paused': 'yes'}, {'unknown': 1}):
             with self.assertRaises(ValueError):
                 self.call('settings', bad)
+        for bad in (6, 3651, True, '90'):
+            with self.assertRaises(ValueError):
+                self.call('compact', {'retention_days': bad})
+        self.assertIn('compacted', self.call('compact', {'retention_days': 7}))
 
     def test_newer_evidence_resolves_a_mixed_preference(self):
         self.interaction()
@@ -176,7 +180,7 @@ class StoreTests(unittest.TestCase):
             self.learn(eid, pid)
         self.assertEqual(self.pattern(pid)['status'], 'active')
 
-    def test_old_preferences_stay_active_and_legacy_expiry_settings_are_ignored(self):
+    def test_old_preferences_stay_active_and_settings_moved_to_config_are_ignored(self):
         self.interaction(text='Always run performance checks')
         pid = self.learn(explicit=True)['profile']['patterns'][0]['id']
         with (self.root / 'evidence.jsonl').open('a') as log:
@@ -188,7 +192,7 @@ class StoreTests(unittest.TestCase):
         result = self.call('compact')['profile']
         self.assertEqual(result['patterns'], [before])
         self.assertNotIn('stale_days', result['settings'])
-        self.assertEqual(result['settings']['suggestion_count'], 4)
+        self.assertEqual(result['settings'], {'paused': False})
 
     def two_candidates(self, sessions=('s1', 's1')):
         ids = []
@@ -253,7 +257,6 @@ class StoreTests(unittest.TestCase):
 
     def test_empty_review_clears_only_its_scope_and_snapshot(self):
         self.two_candidates()
-        self.assertEqual(self.call('load')['profile']['settings']['consolidate_every'], 0)
         through = self.call('load')['profile']['updated_at']
         self.interaction('new')
         self.learn('new')
@@ -271,9 +274,9 @@ class StoreTests(unittest.TestCase):
         pid = self.learn(explicit=True)['profile']['patterns'][0]['id']
         self.interaction('noise', 'excluded', text='unattributed input', message_uuid='m9')
         self.call('append', dict(type='suggestions', id='sg', session='s1', project='/repo', suggestions=[]))
-        self.call('settings', {'suggestion_count': 4})
         self.age(100)
         self.interaction('fresh', text='Not learned yet')
+        self.call('settings', {'paused': True})
         before = self.pattern(pid)
         result = self.call('compact')
         self.assertEqual(result['compacted']['dropped'], 2)  # the old excluded reply and the old suggestions
@@ -285,7 +288,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(by_id['fresh']['text'], 'Not learned yet')
         self.assertNotIn('noise', by_id)
         self.assertEqual([e['type'] for e in log].count('settings'), 1)
-        self.assertEqual(self.call('load')['profile']['settings']['suggestion_count'], 4)
+        self.assertTrue(self.call('load')['profile']['settings']['paused'])
         self.assertNotIn('compacted', self.call('compact', {'auto': True}))  # once a day at most
 
     def test_old_assisted_reply_keeps_its_import_exclusion_without_text(self):

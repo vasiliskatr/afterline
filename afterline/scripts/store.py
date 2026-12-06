@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
@@ -19,12 +18,9 @@ SCHEMA = 2
 SOURCES = {"independently_typed", "user_attested_independent"}
 KNOWN_ASSISTED = {"selected_or_edited_suggestion", "programmatic_fill", "rewritten_edit",
                   "rewritten_submission", "completion_acceptance", "non_composer", "synthetic"}
-DEFAULT_SETTINGS = {"paused": False, "guide": True, "model": "haiku",
-    "guide_limit": 5, "suggestion_count": 3, "retrieval_limit": 8,
-    "retention_days": 90, "consolidate_every": 0}
-# Inclusive ranges. suggestion_count stops at 9: the hotkeys are single digits.
-INT_SETTINGS = {"guide_limit": (0, 10), "suggestion_count": (1, 9), "retrieval_limit": (1, 20),
-    "retention_days": (7, 3650), "consolidate_every": (0, 100)}
+# Shared by every session. The other settings are /config values (plugin.json userConfig).
+DEFAULT_SETTINGS = {"paused": False}
+RETENTION_DAYS = (7, 3650, 90)
 # Folders a sync client uploads. The store must stay on this machine only.
 SYNCED_MARKERS = ("/Library/Mobile Documents/", "/Library/CloudStorage/", "/Dropbox/",
                   "/OneDrive/", "/Google Drive/", "/iCloud Drive/", "/Box/")
@@ -316,14 +312,8 @@ def dispatch(action, data, events, profile):
     if action == "settings":
         values = {}
         for k, v in data.items():
-            if k in {"paused", "guide"} and isinstance(v, bool):
+            if k == "paused" and isinstance(v, bool):
                 values[k] = v
-            elif k == "model" and bounded_string(v, 150) and re.fullmatch(r"[a-zA-Z0-9._:/-]+", v):
-                values[k] = v
-            elif k in INT_SETTINGS and type(v) is int and INT_SETTINGS[k][0] <= v <= INT_SETTINGS[k][1]:
-                values[k] = v
-            elif k in INT_SETTINGS:
-                raise ValueError(f"{k} must be a whole number from {INT_SETTINGS[k][0]} to {INT_SETTINGS[k][1]}")
             else:
                 raise ValueError(f"Unknown setting {k}")
         return [{"type": "settings", "values": values, "at": stamp()}], {}
@@ -335,7 +325,15 @@ def dispatch(action, data, events, profile):
     raise ValueError("Unknown action")
 
 
-def compact(events, profile, now):
+def retention_days(data):
+    lo, hi, default = RETENTION_DAYS
+    days = data.get("retention_days", default)
+    if type(days) is not int or not lo <= days <= hi:
+        raise ValueError(f"retention_days must be a whole number from {lo} to {hi}")
+    return days
+
+
+def compact(events, profile, now, days=RETENTION_DAYS[2]):
     """Rewrite the log to what the profile still needs.
 
     - Pending eligible replies stay whole: nothing has been learned from them yet.
@@ -346,7 +344,7 @@ def compact(events, profile, now):
     - Settings collapse into one record. Forgets and groups are kept.
     The projected preferences are unchanged.
     """
-    cutoff = now - timedelta(days=profile["settings"]["retention_days"])
+    cutoff = now - timedelta(days=days)
     cited = {e for p in profile["patterns"] for k in ("support", "contradictions") for e in p[k]}
     processed = {e["evidence_id"] for e in events if e["type"] == "interpretation"}
     dropped, kept, stripped, latest_review = set(), [], 0, {}
@@ -485,7 +483,7 @@ def run(root, action, data):
             now = datetime.now(timezone.utc)
             last = profile["stats"]["last_compaction"]
             if not (data.get("auto") and last and now - parse_time(last) < AUTO_COMPACT_INTERVAL):
-                events, record = compact(events, profile, now)
+                events, record = compact(events, profile, now, retention_days(data))
                 rewrite(root, log, events)
                 result = {"compacted": record}
         else:
